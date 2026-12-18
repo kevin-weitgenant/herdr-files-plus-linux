@@ -24,6 +24,16 @@ frame and the header is 32px with "Files" in medium weight; without it the colum
   While a preview shows: a `←` back button before "Files", the file's path instead of the folder
   name, and two `accent` 12px links on the right: **Edit** (editor tab) and, on this computer,
   **Open** (default app).
+- **Navigation row** (8px side padding, above the search box): four 24px icon buttons (lucide
+  arrow-left, arrow-right, arrow-up, house; `muted`, 40% opacity when unavailable), then the path
+  bar: 26px, radius 6, 1px `input` border, 12px type. It shows the root as crumbs, `~` for the home
+  folder or `/`, separated by `›` in `dim`; more than four parts show the first, `…`, and the last
+  three. The last crumb is `foreground` and medium, the others `muted`. Clicking the bar's empty
+  space (or `…`, or Ctrl+L) turns it into a text input with an `accent` border; a bad path turns
+  the border `ansi1` with the error below it.
+- **Follow line**, 22px, 11.5px: "Following the focused terminal" in `dim`; while browsing,
+  "Browsing on your own" in `blocked` on `hover` with "Back to terminal folder" in `accent` on the
+  right.
 - **Search**, 8px side padding, 8px above, 4px below: an input 28px tall, radius 7, 1px border
   (`accent` while focused, else `input`), placeholder `Search…`, 12.5px, with a `×` (18px, `dim`)
   while it has text. Below it two pills 22px tall, radius 5, 11.5px, "File names" and "Inside
@@ -63,6 +73,13 @@ frame and the header is 32px with "Files" in medium weight; without it the colum
 - **Where it looks:** the focused pane's folder on its machine, else the space's folder. It
   follows focus and keeps each folder's open folders and preview. Reloads on a folder watch (this
   machine), every 10 s, and after any change it makes.
+- **Browsing:** double-clicking a folder, a crumb, ↑ (Alt+↑ or Backspace), ⌂, a typed path or
+  the menu's "Go into folder" makes that folder the root and stops following focus. ← and →
+  (Alt+←/→) walk a 50-step history. Typed paths take `~`, `~/x`, absolute and relative paths and
+  are checked with `sh` on the space's machine (`resolveDir`). "Back to terminal folder" follows
+  focus again and puts the browsed folder on the history. A browsed folder at `/`, one level deep or
+  the home folder isn't watched (the 10 s reload covers it). "Open terminal here" runs
+  `terminal.open {folder, place: "tab"}`.
 - **Click rule:** folders open and close. A file whose extension is a web page (`html htm xhtml
   mhtml`), image (`png jpg jpeg gif webp avif bmp ico tif tiff heic heif svg psd xcf raw cr2 nef`),
   video (`mp4 m4v mov mkv webm avi wmv flv mpg mpeg 3gp ogv`), audio (`mp3 wav flac ogg oga opus
