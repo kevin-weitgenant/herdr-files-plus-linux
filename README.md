@@ -7,7 +7,7 @@ cut, paste, duplicate or trash them together. Right-click for everything else.
 
 <table>
   <tr>
-    <td align="center"><img src="preview.png" width="260" alt="Files Plus for Linux panel"><br><sub>The panel</sub></td>
+    <td align="center"><img src="preview.png" width="260" alt="Files Plus for Linux panel"><br><sub>Path bar: go anywhere on your computer</sub></td>
     <td align="center"><img src="screenshots/right-click-menu.png" width="260" alt="Right-click menu on a file"><br><sub>Right-click a file</sub></td>
     <td align="center"><img src="screenshots/multi-select.png" width="260" alt="Seven folders selected, with the menu acting on all of them"><br><sub>Select several: the menu acts on all of them</sub></td>
   </tr>
