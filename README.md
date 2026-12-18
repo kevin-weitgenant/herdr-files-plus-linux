@@ -5,7 +5,13 @@ Click an `.html` and it opens in your browser, a video in your player, a PDF in 
 and text preview right in the panel. Select several files with Ctrl and Shift, then move, copy,
 cut, paste, duplicate or trash them together. Right-click for everything else.
 
-![Files Plus for Linux](preview.png)
+<table>
+  <tr>
+    <td align="center"><img src="preview.png" width="260" alt="Files Plus for Linux panel"><br><sub>The panel</sub></td>
+    <td align="center"><img src="screenshots/right-click-menu.png" width="260" alt="Right-click menu on a file"><br><sub>Right-click a file</sub></td>
+    <td align="center"><img src="screenshots/multi-select.png" width="260" alt="Seven folders selected, with the menu acting on all of them"><br><sub>Select several: the menu acts on all of them</sub></td>
+  </tr>
+</table>
 
 Based on [samucars/herdr-files-plus](https://github.com/samucars/herdr-files-plus) (MIT), which
 brought the editing panel, drag to move, search and the vscode-icons. This version adds the
@@ -35,13 +41,6 @@ with tests.
   text with `rg`, `git grep` or `grep`.
 - Git marks, the vscode-icons icon set, remote machines, and drops from your file manager, as in
   Files Plus.
-
-<table>
-  <tr>
-    <td align="center"><img src="screenshots/right-click-menu.png" width="320" alt="Right-click menu on a file"><br><sub>Right-click a file</sub></td>
-    <td align="center"><img src="screenshots/multi-select.png" width="320" alt="Seven folders selected, with the menu acting on all of them"><br><sub>Select several, right-click acts on all of them</sub></td>
-  </tr>
-</table>
 
 ### Keys
 
