@@ -28,6 +28,10 @@ export const SCRIPTS = {
     elif command -v trash >/dev/null 2>&1; then trash "$1"
     else echo "No trash command on this machine (install gio or trash-cli)"; exit 1; fi
   else rm -rf -- "$1"; fi`,
+  // $1 a typed path (~, ~/x, absolute, or relative to $2), $2 the folder shown. Prints the
+  // folder's absolute path, or fails when it isn't a folder.
+  resolveDir: `p=$1; case "$p" in "~") p=$HOME;; "~/"*) p="$HOME/\${p#"~/"}";; /*) ;; *) p="$2/$p";; esac
+  if [ -d "$p" ]; then cd -- "$p" && pwd; else echo "No folder \\"$1\\""; exit 1; fi`,
   // Prints "yes" when the delete script can use a trash.
   hasTrash: `if command -v gio >/dev/null 2>&1 || command -v trash-put >/dev/null 2>&1 || command -v trash >/dev/null 2>&1; then printf yes; fi`,
 };

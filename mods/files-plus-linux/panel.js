@@ -1,4 +1,9 @@
-// The Files panel: a tree of the focused pane's folder.
+// The Files panel: a tree of the focused pane's folder, or of any folder you browse to.
+//
+// Navigation: the path bar shows where you are; click a part to go there, click the empty
+// space (or Ctrl+L) to type a path. ← → ↑ ⌂ (Alt+←/→/↑, Backspace) go back, forward, up and
+// home. Double-click a folder to go into it. Browsing stops following the terminal until
+// "Back to terminal folder".
 //
 // Mouse: click a folder to open it; click a file to open it (HTML, images, video, PDFs… in
 // the default app, text as a preview here). Ctrl-click adds to the selection, Shift-click
@@ -8,13 +13,13 @@
 // Delete trash, Esc clear. Ctrl+F filters by name, Ctrl+Shift+F searches inside files.
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, Editor, EditorState, InputState, Input } from "gpui-base";
-import { spaces, panes, focused, readTextFile, watchFolder, theme, settings, window, props, shared, openOverlay, checking } from "herdr";
+import { spaces, panes, focused, readTextFile, watchFolder, theme, settings, window, props, shared, openOverlay, checking, home } from "herdr";
 import * as ops from "./ops.js";
 import { MOD, KEY, ICON } from "./names.js";
 import { languageOf, looksBinary, clickKind } from "./kinds.js";
 import * as select from "./selection.js";
 import { matchNames, snippet, MAX_NAME_HITS } from "./search.js";
-import { act, abs, openInTab, reveal, fail } from "./actions.js";
+import { act, abs, joinPath, openInTab, reveal, fail } from "./actions.js";
 import { openDefault } from "./platform.js";
 import { iconFor } from "./icons-for.js";
 
@@ -26,7 +31,8 @@ function location() {
   const on = f?.pane === null ? (f.terminal?.includes("/") ? f.terminal.split("/")[0] : null) : space?.machine ?? null;
   return { cwd: pane?.cwd || f?.cwd || space?.folder, on, space: space?.id };
 }
-const where = () => JSON.stringify(location());
+const same = (a, b) => Boolean(a && b) && a.cwd === b.cwd && (a.on ?? null) === (b.on ?? null);
+const HISTORY = 50;
 
 export class Panel {
   constructor(cx) {
@@ -34,7 +40,15 @@ export class Panel {
     this.saved = new Map();
     this.entries = new Map(); this.folders = new Set(); this.pending = new Set(); this.marks = {};
     this.visible = []; this.overN = 0; this.sel = select.empty(); this.trash = false;
-    this.rev = shared(KEY.rev); this.revealN = shared(KEY.reveal)?.n;
+    this.rev = shared(KEY.rev); this.revealN = shared(KEY.reveal)?.n; this.navN = shared(KEY.navigate)?.n;
+    // Browsing: null follows the focused terminal; { cwd, on } stays in that folder.
+    this.browse = null; this.back = []; this.fwd = [];
+    this.pathEditing = false; this.pathFocused = false; this.pathError = null;
+    this.pathInput = InputState.new({ placeholder: "Type a folder path…" });
+    this.pathInput.on("submit", (_e, cx) => this.submitPath(cx));
+    this.pathInput.on("change", (_e, cx) => { if (this.pathError) { this.pathError = null; cx.notify(); } });
+    this.pathInput.on("focus", (_e, cx) => { this.pathFocused = true; cx.notify(); });
+    this.pathInput.on("blur", (_e, cx) => { this.pathFocused = false; this.pathEditing = false; this.pathError = null; cx.notify(); });
     // Search: mode "name" filters by file name, "text" searches inside files.
     this.mode = "name"; this.query = ""; this.found = null; this.searchN = 0;
     this.search = InputState.new({ placeholder: "Search…" });
@@ -46,7 +60,89 @@ export class Panel {
     cx.timer.every(10000, cx => this.refresh(cx));
   }
 
-  close() { this.code?.release(); this.search.release(); }
+  close() { this.code?.release(); this.search.release(); this.pathInput.release(); }
+
+  // ---- Where the panel is -------------------------------------------------------
+
+  place() { return this.browse ? { cwd: this.browse.cwd, on: this.browse.on, browse: true } : location(); }
+  where() { return JSON.stringify(this.place()); }
+  here() { return this.root ? { cwd: this.root, on: this.on ?? null } : null; }
+  pathOf(rel) { return joinPath(this.root, rel); }
+
+  // Makes a folder the panel's top and stops following the terminal.
+  goTo(cwd, on, cx) {
+    if (!cwd) return;
+    const cur = this.here(), next = { cwd, on: on ?? null };
+    if (!same(cur, next)) { if (cur) this.back = [...this.back, cur].slice(-HISTORY); this.fwd = []; }
+    this.browse = next; this.refresh(cx); cx.notify();
+  }
+
+  goBack(cx) {
+    const prev = this.back.at(-1); if (!prev) return;
+    this.back = this.back.slice(0, -1); const cur = this.here(); if (cur) this.fwd.push(cur);
+    this.browse = prev; this.refresh(cx); cx.notify();
+  }
+
+  goForward(cx) {
+    const next = this.fwd.at(-1); if (!next) return;
+    this.fwd = this.fwd.slice(0, -1); const cur = this.here(); if (cur) this.back.push(cur);
+    this.browse = next; this.refresh(cx); cx.notify();
+  }
+
+  canGoUp() { return Boolean(this.root) && this.root.startsWith("/") && this.root !== "/"; }
+  goUp(cx) { if (this.canGoUp()) this.goTo(ops.parent(this.root), this.on, cx); }
+
+  goHome(cx) {
+    if (!this.on) return this.goTo(home(), null, cx);
+    const on = this.on;
+    cx.spawn(async cx => { try { this.goTo(await ops.resolveDir("~", "/", on), on, cx); } catch (e) { fail(e); } });
+  }
+
+  // Follows the focused terminal again (its folder goes on the history, so ← returns).
+  follow(cx) {
+    const cur = this.here();
+    if (cur) { this.back = [...this.back, cur].slice(-HISTORY); this.fwd = []; }
+    this.browse = null; this.refresh(cx); cx.notify();
+  }
+
+  // The path bar: "~ › Desktop › jamef", or "/ › etc" outside the home folder.
+  crumbs() {
+    const root = this.root;
+    if (!root) return [];
+    if (!root.startsWith("/")) return [{ label: root, path: root }];
+    const h = this.on ? null : home(), parts = [];
+    let cur;
+    if (h && h !== "/" && (root === h || root.startsWith(h + "/"))) { parts.push({ label: "~", path: h }); cur = h; }
+    else { parts.push({ label: "/", path: "/" }); cur = ""; }
+    for (const seg of root.slice(cur.length).split("/").filter(Boolean)) { cur = `${cur}/${seg}`; parts.push({ label: seg, path: cur }); }
+    return parts;
+  }
+
+  pretty(path) {
+    const h = this.on ? null : home();
+    return h && h !== "/" && (path === h || path.startsWith(h + "/")) ? "~" + path.slice(h.length) : path;
+  }
+
+  editPath(cx) {
+    if (!this.root) return;
+    this.pathEditing = true; this.pathError = null;
+    const text = this.pretty(this.root);
+    this.pathInput.set_value(text); this.pathInput.focus();
+    this.pathInput.set_selected_range({ start: 0, end: text.length });
+    cx.notify();
+  }
+
+  stopEditPath(cx) { this.pathEditing = false; this.pathError = null; this.pathInput.blur(); this.handle.focus(); cx.notify(); }
+
+  submitPath(cx) {
+    const typed = this.pathInput.value().trim(), on = this.on ?? null, base = this.root;
+    if (!typed) return;
+    if (window()?.platform === "windows" && !on) { this.stopEditPath(cx); return this.goTo(typed, on, cx); }
+    cx.spawn(async cx => {
+      try { const dir = await ops.resolveDir(typed, base, on); this.stopEditPath(cx); this.goTo(dir, on, cx); }
+      catch (e) { this.pathError = String(e?.message ?? e); cx.notify(); }
+    });
+  }
 
   // ---- Context for actions ------------------------------------------------------
 
@@ -77,6 +173,8 @@ export class Panel {
 
   watch(root, cx) {
     if (this.on || this.watched === root) return;
+    // A browsed folder near the top (/, /usr, ~) is too big to watch: the 10 s refresh covers it.
+    if (this.browse && (root === home() || root.split("/").filter(Boolean).length < 2)) return;
     this.watched = root;
     const context = this.context;
     cx.spawn(async cx => {
@@ -86,12 +184,12 @@ export class Panel {
   }
 
   current(context) {
-    return this.context === context && where() === context.key;
+    return this.context === context && this.where() === context.key;
   }
 
   async loadFolder(path, context) {
     const { on, cwd: root } = context;
-    const entries = await ops.directory(path ? `${root}/${path}` : root, on, window()?.platform);
+    const entries = await ops.directory(joinPath(root, path), on, window()?.platform);
     if (!this.current(context) || (path && !this.folders.has(path))) return;
     const used = [...this.entries.entries()].filter(([p]) => p !== path).reduce((n, [, e]) => n + e.length, 0);
     this.entries.set(path, entries.slice(0, Math.max(0, Math.min(PER_FOLDER, TOTAL - used))).sort((a, b) => Number(b.dir) - Number(a.dir) || a.name.localeCompare(b.name)));
@@ -99,7 +197,7 @@ export class Panel {
   }
 
   refresh(cx) {
-    const { cwd, on } = location(), next = where();
+    const { cwd, on } = this.place(), next = this.where();
     if (next !== this.context?.key) {
       if (this.context) this.saved.set(this.context.key, { folders: this.folders, file: this.file });
       const saved = this.saved.get(next);
@@ -221,13 +319,13 @@ export class Panel {
     const context = this.context, root = this.root, on = this.on;
     cx.spawn(async cx => {
       try {
-        const text = await readTextFile(`${root}/${path}`, { on });
+        const text = await readTextFile(joinPath(root, path), { on });
         if (this.file !== path || !this.current(context)) return;
         if (text === null) { this.fileError = "This file is no longer available"; return; }
         if (looksBinary(text)) {
           if (on) { this.fileError = "Binary file · no text preview"; return; }
           this.show(null);
-          return openDefault(`${root}/${path}`).catch(fail);
+          return openDefault(joinPath(root, path)).catch(fail);
         }
         const t = theme();
         this.code = EditorState.new({ language: languageOf(path), readonly: true,
@@ -246,7 +344,7 @@ export class Panel {
       } catch {
         if (this.file !== path || !this.current(context)) return;
         // Over 1 MiB or not UTF-8: let the system open it.
-        if (!on) { this.show(null); return openDefault(`${root}/${path}`).catch(fail); }
+        if (!on) { this.show(null); return openDefault(joinPath(root, path)).catch(fail); }
         this.fileError = "Cannot preview this file (binary, too large, or unreadable)";
       } finally { cx.notify(); }
     });
@@ -256,6 +354,11 @@ export class Panel {
   sync(cx) {
     const rev = shared(KEY.rev);
     if (rev !== this.rev) { this.rev = rev; if (this.context) { this.refresh(cx); if (this.query.trim()) this.schedule(cx, 0); } }
+    const nav = shared(KEY.navigate);
+    if (nav && nav.n !== this.navN) {
+      this.navN = nav.n;
+      if (nav.key === this.context?.key) this.goTo(nav.path, nav.on, cx);
+    }
     const r = shared(KEY.reveal);
     if (r && r.n !== this.revealN) {
       this.revealN = r.n;
@@ -274,6 +377,9 @@ export class Panel {
     if (this.drag && k === "escape") { this.endDrag(cx); cx.stop_propagation(); return; }
     if (cmd && k === "f") { this.show(null); this.setMode(m.shift ? "text" : "name", cx); this.search.focus(); cx.stop_propagation(); cx.notify(); return; }
     if (this.file) { if (k === "escape") { this.show(null); cx.notify(); cx.stop_propagation(); } return; }
+    // Typing a path: Esc gives up; Enter is the input's submit.
+    if (this.pathFocused) { if (k === "escape") { this.stopEditPath(cx); cx.stop_propagation(); } return; }
+    if (cmd && k === "l") { this.editPath(cx); cx.stop_propagation(); return; }
     // Typing in the search box: only Esc (clear) and ↓ (into the results) are ours.
     if (this.searchFocused) {
       if (k === "escape") this.clearSearch(cx);
@@ -284,6 +390,8 @@ export class Panel {
     if (k === "escape" && this.query) { this.clearSearch(cx); cx.stop_propagation(); return; }
     const order = this.visible.map(v => v.rel), row = this.visible.find(v => v.rel === this.sel.cursor);
     const ctx = this.cursorCtx(), here = ctx ?? (this.root ? this.ctx("", true) : null);
+    if (m.alt && (k === "left" || k === "right" || k === "up")) { k === "left" ? this.goBack(cx) : k === "right" ? this.goForward(cx) : this.goUp(cx); cx.stop_propagation(); return; }
+    if (k === "backspace" && !cmd) { this.goUp(cx); cx.stop_propagation(); return; }
     if (k === "down" || k === "up") this.sel = select.step(this.sel, k === "down" ? 1 : -1, order, { shift: m.shift });
     else if ((k === "right" || k === "left") && row?.dir && this.folders.has(row.rel) === (k === "left")) this.toggle(row.rel, cx, k === "right");
     else if (k === "left" && row?.rel.includes("/")) this.sel = select.only(row.rel.slice(0, row.rel.lastIndexOf("/")));
@@ -305,7 +413,7 @@ export class Panel {
   // A plain click or Enter: folders fold, files open (default app or preview).
   open(row, cx) {
     if (row.dir) return this.toggle(row.rel, cx);
-    if (!this.on && clickKind(row.rel) === "external") return openDefault(`${this.root}/${row.rel}`).catch(fail);
+    if (!this.on && clickKind(row.rel) === "external") return openDefault(this.pathOf(row.rel)).catch(fail);
     this.show(row.rel, cx, row.line);
   }
 
@@ -315,7 +423,9 @@ export class Panel {
     this.handle.focus();
     const m = e.modifiers ?? {}, ctrl = m.control || m.platform;
     this.sel = select.click(this.sel, row.rel, this.visible.map(v => v.rel), { ctrl, shift: m.shift });
-    // Ctrl/Shift only select. A double click's second click doesn't open twice.
+    // Ctrl/Shift only select. A double click's second click doesn't open twice; on a
+    // folder it goes into the folder.
+    if (!ctrl && !m.shift && e.click_count === 2 && row.dir) { this.goTo(this.pathOf(row.rel), this.on, cx); return; }
     if (!ctrl && !m.shift && e.click_count < 2) this.open(row, cx);
     cx.notify();
   }
@@ -363,7 +473,7 @@ export class Panel {
     const d = this.drag, target = this.dropTarget, ok = this.canDrop(target, copy);
     this.endDrag(cx);
     if (!d || !ok) return;
-    const ctx = this.ctx(d.rel, d.dir), dir = target ? `${this.root}/${target}` : this.root;
+    const ctx = this.ctx(d.rel, d.dir), dir = this.pathOf(target);
     cx.spawn(async () => {
       try {
         for (const item of d.items) {
@@ -380,7 +490,7 @@ export class Panel {
   dropFiles(paths, target, cx) {
     if (!paths?.length || !this.root) return;
     if (this.on) return fail("Dropping files from this computer onto another machine isn't supported");
-    const dir = target ? `${this.root}/${target}` : this.root;
+    const dir = this.pathOf(target);
     cx.spawn(async () => {
       try { for (const p of paths) if (ops.parent(p) !== dir) await ops.copy(p, dir, null); ops.changed(); }
       catch (e) { ops.changed(); fail(e); }
@@ -393,14 +503,14 @@ export class Panel {
     const selected = this.sel.items.has(rel), cursor = this.sel.cursor === rel && this.sel.items.size > 1;
     return el.bg(selected ? t.selected : t.background).hover(s => s.bg(selected ? t.selected : t.hover))
       .when(cursor, el => el.border_1().border_color(t.border))
-      .when(Boolean(cut?.has(`${this.root}/${rel}`)), el => el.opacity(0.5));
+      .when(Boolean(cut?.has(this.pathOf(rel))), el => el.opacity(0.5));
   }
 
   rows(prefix, depth, out, t, cut) {
     if (out.length >= TOTAL || depth > 40) return out;
     for (const entry of this.entries.get(prefix) ?? []) {
       if (out.length >= TOTAL) break;
-      const path = prefix ? `${prefix}/${entry.name}` : entry.name, open = this.folders.has(path), mark = this.marks[`${this.root}/${path}`];
+      const path = prefix ? `${prefix}/${entry.name}` : entry.name, open = this.folders.has(path), mark = this.marks[this.pathOf(path)];
       const dragged = this.drag?.items.some(i => i.rel === path), isTarget = entry.dir && this.dropTarget === path && this.canDrop(path, this.dragCopy);
       const row = { rel: path, dir: entry.dir };
       this.visible.push(row);
@@ -469,8 +579,59 @@ export class Panel {
     return n ? `${n}${f.more ? "+" : ""} result${n === 1 ? "" : "s"} in ${f.files.length} file${f.files.length === 1 ? "" : "s"}` : "No files contain this";
   }
 
+  navButton(t, id, icon, enabled, action, tip) {
+    return div().id(id).size(24).flex_none().flex().items_center().justify_center().rounded(6)
+      .text_color(enabled ? t.muted : t.dim).when(!enabled, el => el.opacity(0.4))
+      .when(enabled, el => el.cursor_pointer().hover(s => s.bg(t.hover).text_color(t.foreground))
+        .on_click((_e, cx) => { action(cx); cx.notify(); }))
+      .child(svg(ICON(icon)).size(14));
+  }
+
+  navBar(t) {
+    const bar = h_flex().gap(1).items_center()
+      .child(this.navButton(t, "fp-nav-back", "arrow-left", this.back.length > 0, cx => this.goBack(cx)))
+      .child(this.navButton(t, "fp-nav-fwd", "arrow-right", this.fwd.length > 0, cx => this.goForward(cx)))
+      .child(this.navButton(t, "fp-nav-up", "arrow-up", this.canGoUp(), cx => this.goUp(cx)))
+      .child(this.navButton(t, "fp-nav-home", "house", Boolean(this.on) || this.root !== home(), cx => this.goHome(cx)));
+    const box = (el) => el.flex_1().min_w(0).h(26).ml(4).rounded(6).border_1().text_size(12);
+    if (this.pathEditing) {
+      return bar.child(v_flex().flex_1().min_w(0).ml(4).gap(2)
+        .child(Input.new(this.pathInput).w_full().h(26).px(7).rounded(6).border_1()
+          .border_color(this.pathError ? t.ansi1 : t.accent).bg(t.background).text_size(12).text_color(t.foreground))
+        .when(Boolean(this.pathError), el => el.child(div().text_size(11).text_color(t.ansi1).truncate().child(this.pathError))));
+    }
+    const parts = this.crumbs();
+    const shown = parts.length > 4 ? [parts[0], null, ...parts.slice(-3)] : parts;
+    const segs = [];
+    shown.forEach((p, i) => {
+      if (i) segs.push(div().flex_none().px(1).text_color(t.dim).child("›"));
+      if (!p) { segs.push(div().id("fp-crumb-more").flex_none().px(3).rounded(4).cursor_pointer().text_color(t.dim)
+        .hover(s => s.bg(t.hover)).on_click((_e, cx) => this.editPath(cx)).child("…")); return; }
+      const last = i === shown.length - 1;
+      segs.push(div().id(`fp-crumb-${i}`).flex_shrink_1().min_w(0).max_w(last ? 180 : 110).truncate().px(3).rounded(4).cursor_pointer()
+        .text_color(last ? t.foreground : t.muted).when(last, el => el.font_medium())
+        .hover(s => s.bg(t.hover).text_color(t.foreground))
+        .on_click((_e, cx) => { cx.stop_propagation(); this.goTo(p.path, this.on, cx); })
+        .child(p.label));
+    });
+    return bar.child(box(h_flex().id("fp-path")).px(4).gap(0).items_center().overflow_hidden().cursor_text()
+      .border_color(t.input).bg(t.background)
+      .on_click((_e, cx) => this.editPath(cx))
+      .children(segs)
+      .child(div().flex_1().min_w(8).h_full()));
+  }
+
+  followBar(t) {
+    const row = h_flex().h(22).px(8).gap(6).items_center().rounded(6).text_size(11.5);
+    if (!this.browse) return row.text_color(t.dim).child("Following the focused terminal");
+    return row.bg(t.hover).text_color(t.blocked)
+      .child(div().flex_1().min_w(0).truncate().child("Browsing on your own"))
+      .child(div().id("fp-follow").flex_none().cursor_pointer().text_color(t.accent).hover(s => s.opacity(0.8))
+        .on_click((_e, cx) => this.follow(cx)).child("Back to terminal folder"));
+  }
+
   render(cx) {
-    if (where() !== this.context?.key) this.refresh(cx);
+    if (this.where() !== this.context?.key) this.refresh(cx);
     this.sync(cx);
     const t = theme(), bare = props()?.bare === true;
     const clip = shared(KEY.clipboard);
@@ -529,12 +690,14 @@ export class Panel {
         .child((bare ? div().font_medium() : div().font_semibold()).child("Files"))
         .child(div().flex_1().min_w(0).truncate().text_right().text_size(12).text_color(count > 1 && !this.file ? t.accent : t.dim).child(heading))
         .when(Boolean(this.file), el => el
-          .child(link("fp-edit", "Edit", () => openInTab(`${this.root}/${this.file}`, this.on)))
-          .when(!this.on, el => el.child(link("fp-open-app", "Open", () => openDefault(`${this.root}/${this.file}`).catch(fail)))))
+          .child(link("fp-edit", "Edit", () => openInTab(this.pathOf(this.file), this.on)))
+          .when(!this.on, el => el.child(link("fp-open-app", "Open", () => openDefault(this.pathOf(this.file)).catch(fail)))))
         .when(!this.file && Boolean(this.root), el => el
           .child(tool("fp-new-file", "file", () => act("newFile", target())))
           .child(tool("fp-new-folder", "folder", () => act("newFolder", target())))))
       .when(!this.file && Boolean(this.root), el => el.child(v_flex().flex_none().px(8).pt(8).pb(4).gap(6)
+        .child(this.navBar(t))
+        .child(this.followBar(t))
         .child(h_flex().gap(6).items_center()
           .child(Input.new(this.search).flex_1().min_w(0).h(28).px(8).rounded(7).border_1()
             .border_color(this.searchFocused ? t.accent : t.input).bg(t.background).text_size(12.5).text_color(t.foreground))

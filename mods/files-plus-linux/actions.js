@@ -11,7 +11,8 @@ import { clickKind } from "./kinds.js";
 import { topLevel } from "./selection.js";
 import { openDefault, showInFileManager, fileManagerName } from "./platform.js";
 
-export const abs = (ctx, rel = ctx.rel) => rel ? `${ctx.root}/${rel}` : ctx.root;
+export const joinPath = (root, rel) => rel ? `${root === "/" ? "" : root}/${rel}` : root;
+export const abs = (ctx, rel = ctx.rel) => joinPath(ctx.root, rel);
 export const folderOf = (ctx) => ctx.dir ? abs(ctx) : ops.parent(abs(ctx));
 export const relOf = (ctx, path) => path === ctx.root ? "" : path.startsWith(ctx.root + "/") ? path.slice(ctx.root.length + 1) : null;
 export const fail = (e) => notify({ title: "Files", body: String(e?.message ?? e), level: "error" });
@@ -67,6 +68,8 @@ export async function act(name, ctx, cx) {
     switch (name) {
       case "open": return openFile(ctx, ctx.rel);
       case "edit": return openInTab(abs(ctx), ctx.on);
+      case "goInto": return setShared(KEY.navigate, { key: ctx.key, path: abs(ctx), on: ctx.on ?? null, n: Date.now() });
+      case "terminalHere": return run("terminal.open", { folder: folderOf(ctx), place: "tab" });
       case "openDefault": for (const p of paths(ctx)) await openDefault(p); return;
       case "showInFileManager": return showInFileManager(abs(ctx), ctx.dir);
       case "rename": return dialog({ dialog: "rename", ctx, value: ops.base(abs(ctx)) });
@@ -97,6 +100,9 @@ export function menuItems(ctx) {
   const canPaste = Boolean(clip?.paths?.length) && (clip.on ?? null) === (ctx.on ?? null);
   const count = (label) => many ? `${label} ${n} items` : label;
   return [
+    !many && !top && ctx.dir && ["goInto", "Go into folder", "Double-click"],
+    !many && ["terminalHere", "Open terminal here"],
+    !many && "-",
     !many && !ctx.dir && ["open", "Open", "↩"],
     !many && !ctx.dir && ["edit", "Open in editor tab"],
     local && !top && ["openDefault", many ? `Open ${n} items with default app` : "Open with default app"],

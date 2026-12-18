@@ -37,6 +37,11 @@ with tests.
   On another machine (ssh) there is no Trash, and the dialog says the delete is permanent.
 - **Never overwrites:** copies become `name copy.ext`, `name copy 2.ext`; moves and renames refuse a
   name that is taken.
+- **Go anywhere:** the path bar shows where you are (`~ › Desktop › jamef`); click a part to
+  jump there, or click the empty space (Ctrl+L) and type a path like `~/Downloads` or `/etc`.
+  ← → ↑ ⌂ go back, forward, up and home (Alt+←/→/↑, Backspace). Double-click a folder to go into
+  it. While you browse, the panel stops following the terminal; **Back to terminal folder** follows
+  it again. Right-click has **Go into folder** and **Open terminal here**.
 - **Search:** *File names* filters the whole tree (it respects `.gitignore`); *Inside files* finds
   text with `rg`, `git grep` or `grep`.
 - Git marks, the vscode-icons icon set, remote machines, and drops from your file manager, as in
@@ -46,7 +51,8 @@ with tests.
 
 After clicking a row: ↑/↓ move (Shift extends) · ←/→ close/open · Enter open · Space preview ·
 F2 rename · Ctrl+A select all · Ctrl+C / Ctrl+X / Ctrl+V copy, cut, paste · Ctrl+Shift+C copy path ·
-Ctrl+D duplicate · Delete trash · Esc clear. Ctrl+F searches names, Ctrl+Shift+F inside files.
+Ctrl+D duplicate · Delete trash · Esc clear · Alt+←/→ back/forward · Alt+↑ or Backspace up ·
+Ctrl+L type a path. Ctrl+F searches names, Ctrl+Shift+F inside files.
 
 ## Install
 

@@ -30,6 +30,12 @@ export const create = (abs, folder, on) => sh(folder ? "newFolder" : "newFile", 
 export const rename = (abs, name, on) =>
   sh("rename", [abs, `${parent(abs)}/${name}`, base(abs).toLowerCase() === name.toLowerCase() ? "case" : ""], on);
 
+// The absolute folder a typed path names (~ is that machine's home); throws "No folder".
+export async function resolveDir(path, base, on) {
+  const out = await sh("resolveDir", [path, base ?? "/"], on);
+  return out.slice(0, out.lastIndexOf("__ok__")).trim().split("\n").pop();
+}
+
 // Whether `on` has a trash command; asked once per machine.
 const trashKnown = new Map();
 export function hasTrash(on) {

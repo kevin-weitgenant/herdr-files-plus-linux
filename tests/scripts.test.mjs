@@ -97,3 +97,18 @@ test("hasTrash reports gio", () => {
   assert.equal(run("hasTrash", [], { PATH: "/nonexistent" }).out, "");
   rmSync(bin, { recursive: true });
 });
+
+test("resolveDir: ~, absolute, relative and missing folders", () => {
+  mkdirSync(join(dir, "sub"));
+  const home = { HOME: dir };
+  assert.equal(run("resolveDir", ["~", "/"], home).out, dir);
+  assert.equal(run("resolveDir", ["~/sub", "/"], home).out, join(dir, "sub"));
+  assert.equal(run("resolveDir", [join(dir, "sub"), "/"]).out, join(dir, "sub"));
+  assert.equal(run("resolveDir", ["sub", dir]).out, join(dir, "sub"));
+  assert.equal(run("resolveDir", ["..", join(dir, "sub")]).out, dir);
+  const missing = run("resolveDir", ["nope", dir]);
+  assert.equal(missing.ok, false);
+  assert.match(missing.out, /No folder "nope"/);
+  writeFileSync(join(dir, "f"), "");
+  assert.equal(run("resolveDir", ["f", dir]).ok, false);
+});

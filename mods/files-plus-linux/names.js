@@ -11,5 +11,6 @@ export const KEY = {
   rev: `${MOD}.rev`,             // bumped after any change: panels reload
   reveal: `${MOD}.reveal`,       // { key, rel, preview, n }: show a path in the panel
   tabs: `${MOD}.tabs`,           // "<machine>:<path>" -> tab id of its file tab
-  goto: `${MOD}.goto`,           // { key, line, n }: move a file tab to a line
+  goto: `${MOD}.goto`,
+  navigate: `${MOD}.navigate`,   // { key, path, on, n }: make a folder the panel's top           // { key, line, n }: move a file tab to a line
 };
