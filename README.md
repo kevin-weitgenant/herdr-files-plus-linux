@@ -36,6 +36,13 @@ with tests.
 - Git marks, the vscode-icons icon set, remote machines, and drops from your file manager, as in
   Files Plus.
 
+<table>
+  <tr>
+    <td align="center"><img src="screenshots/right-click-menu.png" width="320" alt="Right-click menu on a file"><br><sub>Right-click a file</sub></td>
+    <td align="center"><img src="screenshots/multi-select.png" width="320" alt="Seven folders selected, with the menu acting on all of them"><br><sub>Select several, right-click acts on all of them</sub></td>
+  </tr>
+</table>
+
 ### Keys
 
 After clicking a row: ↑/↓ move (Shift extends) · ←/→ close/open · Enter open · Space preview ·
