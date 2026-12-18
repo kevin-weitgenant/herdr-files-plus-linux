@@ -1,76 +1,107 @@
-# Files Plus for Herdr
+# Files Plus for Linux
 
-A [Herdr](https://herdr.dev) mod: a Files panel that edits. Right-click to copy, cut, paste,
-rename, duplicate and trash; drag to move; filter by name and search inside files;
-[vscode-icons](https://github.com/vscode-icons/vscode-icons) for every file and folder.
+A [Herdr](https://herdr.dev) mod: the Files panel as a small file manager that works on Linux.
+Click an `.html` and it opens in your browser, a video in your player, a PDF in your viewer; code
+and text preview right in the panel. Select several files with Ctrl and Shift, then move, copy,
+cut, paste, duplicate or trash them together. Right-click for everything else.
 
-<img src="preview.png" alt="Files Plus" width="363">
+![Files Plus for Linux](preview.png)
 
-## Features
+Based on [samucars/herdr-files-plus](https://github.com/samucars/herdr-files-plus) (MIT), which
+brought the editing panel, drag to move, search and the vscode-icons. This version adds the
+default-app clicks, multi-select, the Linux Trash and file manager, and splits the code into modules
+with tests.
 
-- **Files open in a tab**: click a file and it opens whole in a new tab, in an editor with
-  syntax colors. ⌘S saves; the tab shows `●` while there are unsaved changes. Clicking it
-  again goes back to its tab. ⌘F finds text in the file with every match marked
-  (Enter / ⇧Enter or ⌘G / ⇧⌘G to move between them, Esc back to editing). Space still gives a quick look inside the panel.
-- **Right-click menu** on files, folders and the empty area: New file, New folder, Rename,
-  Duplicate, Cut, Copy, Paste, Copy path, Reveal in Finder, Move to Trash.
-- **Drag and drop** a row onto a folder to move it; hold **⌥** to copy. Closed folders open
-  when you hover them. Drop files from Finder to copy them in.
-- **Search**: *File names* filters the whole tree, closed folders included (it respects
-  `.gitignore`); *Inside files* finds text with `rg`, `git grep` or `grep` and opens the file
-  in its tab at the matching line.
-- **Icons and colors** from vscode-icons: about 1,900 file names, 1,000 extensions and 520
-  folder names, with opened-folder icons.
-- **Safe by default**: copies never overwrite (`name copy.ext`, `name copy 2.ext`), moves and
-  renames refuse existing names, delete asks first and uses the Trash on your Mac.
-- **Remote machines too**: everything runs on the space's machine, so it works in ssh
-  machines and sandboxes (delete there is permanent, and the dialog says so).
+## What it does
+
+- **Click a file:** web pages (`.html`, `.htm`), images, video, audio, PDFs, Office files and
+  archives open in the app your desktop uses for them (`xdg-open`). Everything else previews in
+  the panel, read-only; **Edit** in the preview's header opens it in an editor tab (Ctrl+S saves),
+  **Open** sends it to the default app. A file that turns out to be binary goes to the default app.
+- **Select several:** Ctrl-click adds or removes a row, Shift-click selects a range, Ctrl+A selects
+  everything shown, Shift+↑/↓ extends. The header says how many are selected.
+- **Act on the selection:** right-click a selected row and the menu acts on all of them: open with
+  default app, duplicate, cut, copy, copy paths, move to Trash. Drag a selected row and the whole
+  selection moves (hold Alt to copy).
+- **Right-click menu:** Open, Open in editor tab, Open with default app, New file, New folder,
+  Rename, Duplicate, Cut, Copy, Paste, Copy path, Copy relative path, Show in file manager,
+  Move to Trash. Right-click the empty area for the folder you are in.
+- **Trash, not rm:** on Linux, delete uses `gio trash` (or `trash-put`), so you can restore from
+  your file manager's Trash. If neither exists it says so; it never falls back to deleting quietly.
+  On another machine (ssh) there is no Trash, and the dialog says the delete is permanent.
+- **Never overwrites:** copies become `name copy.ext`, `name copy 2.ext`; moves and renames refuse a
+  name that is taken.
+- **Search:** *File names* filters the whole tree (it respects `.gitignore`); *Inside files* finds
+  text with `rg`, `git grep` or `grep`.
+- Git marks, the vscode-icons icon set, remote machines, and drops from your file manager, as in
+  Files Plus.
 
 ### Keys
 
-Click a file to open it in a tab (⌘S saves, ⌘F finds, ⌘G next match there). In the panel: ↑/↓ select · ←/→ close/open · Space preview · Enter rename · ⌘C ⌘X ⌘V
-copy/cut/paste · ⌘D duplicate · ⌘⌫ delete · ⌘F search names · ⇧⌘F search inside files ·
-Esc clear.
+After clicking a row: ↑/↓ move (Shift extends) · ←/→ close/open · Enter open · Space preview ·
+F2 rename · Ctrl+A select all · Ctrl+C / Ctrl+X / Ctrl+V copy, cut, paste · Ctrl+Shift+C copy path ·
+Ctrl+D duplicate · Delete trash · Esc clear. Ctrl+F searches names, Ctrl+Shift+F inside files.
 
 ## Install
 
-Ask the agent in your Herdr window:
-
-> Add the mod herdr.dev/mods/samucars/herdr-files-plus and use it as my Files panel.
-
-Or by hand:
-
-1. Copy `mods/files-plus/` to `~/.config/herdr-app/mods/files-plus/`.
-2. Herdr's shipped layouts are updated by the app, so clone yours:
-   `herdr-app do layout.clone '{"name":"main","as":"my-layout"}'`.
-3. In `~/.config/herdr-app/layouts/my-layout.json`, find the panel block
-   `{ "id": "files", "type": "block", "content": { "mod": "files" } }` and change
-   `"mod": "files"` to `"mod": "files-plus"`.
-4. Run `herdr-app check ~/.config/herdr-app/mods/files-plus`. The Files button now opens
-   Files Plus. Switch back to `main` any time to get the original.
-
-**Heads-up:** this mod runs programs (`sh`, `git`, `cp`, `mv`, `rm`, `trash`, `rg`/`grep`)
-and changes files in the folder you are looking at. It doesn't use the network.
-
-## Limits
-
-No multi-select, no copy or move between machines, files on other machines open read-only,
-files over 1 MB don't open, and changes and
-search need `sh` (no Windows). The tree shows up to 500 entries per folder; searches are
-capped (300 names, 2,000 matching lines). See [RECIPE.md](RECIPE.md) for the full behavior.
-
-## Icons
-
-`mods/files-plus/icons/` and `icons.js` are generated from the vscode-icons extension
-(13.0.0) by `scripts/build_icons.py`. To update them, unpack a newer `.vsix` from
-[Open VSX](https://open-vsx.org/extension/vscode-icons-team/vscode-icons) and run:
-
 ```sh
-python3 scripts/build_icons.py <unpacked>/extension mods/files-plus
+git clone https://github.com/kevin-weitgenant/herdr-files-plus-linux
+cd herdr-files-plus-linux
+./install.sh --use my-main
 ```
 
-## Credits and license
+`install.sh` copies `mods/files-plus-linux` into `~/.config/herdr-app/mods/` and runs
+`herdr-app check`. With `--use <layout>` it also points that layout's Files panel (the block with
+`"id": "files"`) at the mod, keeping a backup of the layout. Herdr's shipped layouts are read-only, so
+clone one first if you don't have your own:
 
-Started from Herdr's built-in `files` mod (the folder listing and preview). Icons:
-vscode-icons, © Roberto Huertas and contributors, MIT (`mods/files-plus/icons/LICENSE.txt`).
-Everything else: MIT, see [LICENSE](LICENSE).
+```sh
+herdr-app do layout.clone '{"name":"main","as":"my-main"}'
+```
+
+Run `./install.sh` again to update. Copy the folder rather than symlinking it: Herdr doesn't load
+the mod's color icons through a symlink.
+
+Or ask the agent in your Herdr window: *"Add the mod herdr.dev/mods/kevin-weitgenant/herdr-files-plus-linux
+and use it as my Files panel."*
+
+To go back, set the Files block's `"mod"` to what it was (the backup has it), or `files` for Herdr's own.
+
+**Heads-up:** this mod runs programs (`sh`, `git`, `cp`, `mv`, `gio`, `xdg-open`, `gdbus`, `rg`/`grep`)
+and changes files in the folder you are looking at. It doesn't use the network.
+
+## Requirements
+
+- Linux with `xdg-open` (default apps) and `gio` or `trash-cli` (Trash). Show in file manager uses
+  the `org.freedesktop.FileManager1` D-Bus interface when your file manager offers it, else opens
+  the folder.
+- macOS works too (`open`, `trash`); Windows only for browsing, as upstream.
+
+## Develop
+
+```sh
+npm test          # selection, click rules, search parsing, and the real shell scripts on a temp folder
+./install.sh      # copy into Herdr; the panel reloads by itself
+```
+
+| File | What it holds |
+| --- | --- |
+| `main.js` | Entry: picks the panel, an editor tab, the menu or a dialog from `props()` |
+| `panel.js` | The Files panel: tree, selection, keys, drag and drop, preview, search |
+| `actions.js` | What clicks, keys and menu items do; the menu's items |
+| `overlays.js` | The right-click menu and the rename / new / delete dialogs |
+| `filetab.js` | A file in an editor tab (Ctrl+S, find) |
+| `ops.js` | File operations, listing, Git marks and search, run with `sh` on the space's machine |
+| `scripts.js` | The shell scripts behind each operation (tested directly) |
+| `platform.js` | Default app and file manager, per OS |
+| `kinds.js` | Which files open in the default app and which preview |
+| `selection.js` | Multi-select rules (Ctrl, Shift, arrows) |
+| `search.js` | Ranking name matches, parsing grep output |
+| `names.js` | The mod's name and its shared-state keys, in one place |
+| `icons-for.js`, `icons.js`, `icons/` | vscode-icons lookup and the icons |
+
+See [RECIPE.md](RECIPE.md) for the full behavior.
+
+## License
+
+MIT. Icons from [vscode-icons](https://github.com/vscode-icons/vscode-icons) (MIT).
