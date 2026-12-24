@@ -19,7 +19,7 @@ import { MOD, KEY, ICON } from "./names.js";
 import { languageOf, looksBinary, clickKind } from "./kinds.js";
 import * as select from "./selection.js";
 import { matchNames, snippet, MAX_NAME_HITS } from "./search.js";
-import { act, abs, joinPath, openInTab, reveal, fail } from "./actions.js";
+import { act, openFile, abs, joinPath, openInTab, reveal, fail } from "./actions.js";
 import { openDefault } from "./platform.js";
 import { iconFor } from "./icons-for.js";
 
@@ -157,7 +157,8 @@ export class Panel {
   // Acting on a row that is part of the selection acts on the whole selection.
   ctx(rel, dir) {
     const items = rel && this.sel.items.has(rel) ? this.selectedItems() : rel ? [{ rel, dir }] : [];
-    return { key: this.context.key, root: this.root, on: this.on ?? null, rel, dir, items, trash: this.trash };
+    const place = focused();
+    return { key: this.context.key, tab: place?.tab, space: place?.space, root: this.root, on: this.on ?? null, rel, dir, items, trash: this.trash };
   }
 
   cursorCtx() {
@@ -416,7 +417,7 @@ export class Panel {
   // A plain click or Enter: folders fold, files open (default app or preview).
   open(row, cx) {
     if (row.dir) return this.toggle(row.rel, cx);
-    if (!this.on && clickKind(row.rel) === "external") return openDefault(this.pathOf(row.rel)).catch(fail);
+    if (!this.on && clickKind(row.rel) !== 'preview') return openFile(this.ctx(row.rel, false), row.rel);
     this.show(row.rel, cx, row.line);
   }
 

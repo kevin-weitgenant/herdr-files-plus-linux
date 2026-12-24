@@ -5,7 +5,7 @@
 
 const EXTERNAL = new Set([
   // web pages: the browser shows them as pages
-  "html", "htm", "xhtml", "mhtml",
+  "xhtml", "mhtml",
   // images
   "png", "jpg", "jpeg", "gif", "webp", "avif", "bmp", "ico", "tif", "tiff", "heic", "heif", "svg", "psd", "xcf", "raw", "cr2", "nef",
   // video
@@ -27,6 +27,7 @@ export function extension(name) {
 }
 
 export function clickKind(name) {
+  if (/\.html?$/i.test(name)) return 'html'; // local: Herdr browser pane; remote: source preview
   return EXTERNAL.has(extension(name)) ? "external" : "preview";
 }
 

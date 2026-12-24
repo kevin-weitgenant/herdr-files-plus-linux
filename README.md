@@ -1,7 +1,7 @@
 # Files Plus for Linux
 
 A [Herdr](https://herdr.dev) mod: the Files panel as a small file manager that works on Linux.
-Click an `.html` and it opens in your browser, a video in your player, a PDF in your viewer; code
+Click an `.html` and it opens in a Herdr browser pane, a video in your player, a PDF in your viewer; code
 and text preview right in the panel. Select several files with Ctrl and Shift, then move, copy,
 cut, paste, duplicate or trash them together. Right-click for everything else.
 
@@ -20,7 +20,8 @@ with tests.
 
 ## What it does
 
-- **Click a file:** web pages (`.html`, `.htm`), images, video, audio, PDFs, Office files and
+- **Local HTML:** single-click `.html` or `.htm` to run it in a browser pane in the current Herdr tab. This reuses Herdr Chat’s single-file preview helper and requires its `herdr-browser` setup. For a page with separate CSS, JS, or images, or to use your normal browser profile, right-click → **Open in default browser**. Remote HTML stays a source preview.
+- **Click other files:** images, video, audio, PDFs, Office files and
   archives open in the app your desktop uses for them (`xdg-open`). Everything else previews in
   the panel, read-only; **Edit** in the preview's header opens it in an editor tab (Ctrl+S saves),
   **Open** sends it to the default app. A file that turns out to be binary goes to the default app.

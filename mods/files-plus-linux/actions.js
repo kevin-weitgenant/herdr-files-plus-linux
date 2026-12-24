@@ -4,7 +4,8 @@
 //   rel/dir: the row acted on ("" = the root folder)
 //   items:   every selected row ([{ rel, dir }]); the menu and keys act on all of them
 //   trash:   whether delete can use the Trash on this machine
-import { spaces, panes, run, shared, setShared, openOverlay, notify } from "herdr";
+import { previewHtml, openLinuxBrowser } from './html.js';
+import { appHome, readTextFile, hc, exec, window, spaces, panes, run, shared, setShared, openOverlay, notify } from "herdr";
 import * as ops from "./ops.js";
 import { MOD, KEY } from "./names.js";
 import { clickKind } from "./kinds.js";
@@ -57,6 +58,7 @@ export function openInTab(path, on, line = 0) {
 // the panel. On another machine there is no local app, so everything previews.
 export function openFile(ctx, rel) {
   const path = abs(ctx, rel);
+  if (!ctx.on && clickKind(path) === 'html') return previewHtml({...ctx, rel}, {appHome, readTextFile, hc}).catch(fail);
   if (!ctx.on && clickKind(path) === "external") return openDefault(path).catch(fail);
   reveal(ctx, path, true);
 }
@@ -70,6 +72,9 @@ export async function act(name, ctx, cx) {
       case "edit": return openInTab(abs(ctx), ctx.on);
       case "goInto": return setShared(KEY.navigate, { key: ctx.key, path: abs(ctx), on: ctx.on ?? null, n: Date.now() });
       case "terminalHere": return run("terminal.open", { folder: folderOf(ctx), place: "tab" });
+      case 'openBrowser':
+        if (ctx.on || ctx.dir || clickKind(ctx.rel) !== 'html') return;
+        return await (window()?.platform === 'linux' ? openLinuxBrowser(abs(ctx), exec) : openDefault(abs(ctx)));
       case "openDefault": for (const p of paths(ctx)) await openDefault(p); return;
       case "showInFileManager": return showInFileManager(abs(ctx), ctx.dir);
       case "rename": return dialog({ dialog: "rename", ctx, value: ops.base(abs(ctx)) });
@@ -97,15 +102,17 @@ export async function act(name, ctx, cx) {
 export function menuItems(ctx) {
   const clip = shared(KEY.clipboard), top = !ctx.rel, local = !ctx.on;
   const n = targets(ctx).length, many = n > 1;
+  const html = local && !many && !ctx.dir && clickKind(ctx.rel) === 'html';
   const canPaste = Boolean(clip?.paths?.length) && (clip.on ?? null) === (ctx.on ?? null);
   const count = (label) => many ? `${label} ${n} items` : label;
   return [
     !many && !top && ctx.dir && ["goInto", "Go into folder", "Double-click"],
     !many && ["terminalHere", "Open terminal here"],
     !many && "-",
-    !many && !ctx.dir && ["open", "Open", "↩"],
+    !many && !ctx.dir && ["open", html ? "Preview in Herdr" : "Open", "↩"],
     !many && !ctx.dir && ["edit", "Open in editor tab"],
-    local && !top && ["openDefault", many ? `Open ${n} items with default app` : "Open with default app"],
+    html && ['openBrowser', 'Open in default browser'],
+    local && !html && !top && ["openDefault", many ? `Open ${n} items with default app` : "Open with default app"],
     !many && (ctx.dir || top) && ["newFile", "New file…"],
     !many && (ctx.dir || top) && ["newFolder", "New folder…"],
     "-",

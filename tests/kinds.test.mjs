@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { clickKind, extension, languageOf, looksBinary } from "../mods/files-plus-linux/kinds.js";
 
 test("pages, media and documents open in the default app", () => {
-  for (const name of ["index.html", "PAGE.HTM", "clip.mp4", "movie.MKV", "photo.jpeg", "logo.svg", "song.mp3", "report.pdf", "deck.pptx", "sheet.xlsx", "backup.tar.gz"])
+  for (const name of ["clip.mp4", "movie.MKV", "photo.jpeg", "logo.svg", "song.mp3", "report.pdf", "deck.pptx", "sheet.xlsx", "backup.tar.gz"])
     assert.equal(clickKind(name), "external", name);
 });
 
