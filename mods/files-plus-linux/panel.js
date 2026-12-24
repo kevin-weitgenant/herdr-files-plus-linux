@@ -417,7 +417,7 @@ export class Panel {
   // A plain click or Enter: folders fold, files open (default app or preview).
   open(row, cx) {
     if (row.dir) return this.toggle(row.rel, cx);
-    if (!this.on && clickKind(row.rel) !== 'preview') return openFile(this.ctx(row.rel, false), row.rel);
+    if (!this.on && clickKind(row.rel) !== 'preview') return openFile(this.ctx(row.rel, false), row.rel, cx);
     this.show(row.rel, cx, row.line);
   }
 

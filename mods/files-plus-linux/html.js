@@ -8,6 +8,26 @@ export async function previewHtml({root, rel, on, tab, space}, {appHome, readTex
   if (await readTextFile(helper) == null) throw new Error('Update Herdr Chat to install the HTML preview helper');
   const r = await hc(['run','--bg','--json','--no-parent','--cwd',root,'--label',`herdr.space=${space}`,'--label',`herdr.tab=${tab}`,'--label','files-plus.preview=1','--',config.node || 'node',helper,root,rel]);
   if (r.code !== 0) throw new Error((r.stderr || r.stdout).trim() || 'Could not open the HTML preview pane');
+  const {address} = JSON.parse(r.stdout);
+  if (!address) throw new Error('Preview terminal did not report its address');
+  return address;
+}
+
+// hc can return before the Desktop has mounted the pane. Never zoom the pane that
+// happens to be focused: match the new terminal and leave a user who switched tabs alone.
+export async function zoomPreview(address, tab, {focused, panes, run, sleep}) {
+  let attempts = 0;
+  for (let tick = 0; tick < 100; tick++) {
+    if (focused()?.tab !== tab) return;
+    const target = panes().find(p => p.tab === tab && p.terminal === address);
+    if (target) {
+      if (!attempts) run('pane.focus', {pane: target.pane});
+      if (target.zoomed) return;
+      if (attempts++ >= 3) break;
+      run('pane.zoom', {pane: target.pane});
+      await sleep(700);
+    } else await sleep(100);
+  }
 }
 
 export async function openLinuxBrowser(path, exec) {

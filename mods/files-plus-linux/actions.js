@@ -4,8 +4,8 @@
 //   rel/dir: the row acted on ("" = the root folder)
 //   items:   every selected row ([{ rel, dir }]); the menu and keys act on all of them
 //   trash:   whether delete can use the Trash on this machine
-import { previewHtml, openLinuxBrowser } from './html.js';
-import { appHome, readTextFile, hc, exec, window, spaces, panes, run, shared, setShared, openOverlay, notify } from "herdr";
+import { previewHtml, zoomPreview, openLinuxBrowser } from './html.js';
+import { appHome, readTextFile, hc, exec, window, spaces, panes, focused, run, shared, setShared, openOverlay, notify } from "herdr";
 import * as ops from "./ops.js";
 import { MOD, KEY } from "./names.js";
 import { clickKind } from "./kinds.js";
@@ -56,9 +56,14 @@ export function openInTab(path, on, line = 0) {
 
 // A click on a file: HTML, images, video, PDFs… go to the default app; text previews in
 // the panel. On another machine there is no local app, so everything previews.
-export function openFile(ctx, rel) {
+export function openFile(ctx, rel, cx) {
   const path = abs(ctx, rel);
-  if (!ctx.on && clickKind(path) === 'html') return previewHtml({...ctx, rel}, {appHome, readTextFile, hc}).catch(fail);
+  if (!ctx.on && clickKind(path) === 'html') return cx.spawn(async task => {
+    try {
+      const address = await previewHtml({...ctx, rel}, {appHome, readTextFile, hc});
+      await zoomPreview(address, ctx.tab, {focused, panes, run, sleep: ms => task.sleep(ms)});
+    } catch (e) { fail(e); }
+  });
   if (!ctx.on && clickKind(path) === "external") return openDefault(path).catch(fail);
   reveal(ctx, path, true);
 }
@@ -68,7 +73,7 @@ const dialog = (props, height) => openOverlay({ mod: MOD, kind: "dialog", width:
 export async function act(name, ctx, cx) {
   try {
     switch (name) {
-      case "open": return openFile(ctx, ctx.rel);
+      case "open": return openFile(ctx, ctx.rel, cx);
       case "edit": return openInTab(abs(ctx), ctx.on);
       case "goInto": return setShared(KEY.navigate, { key: ctx.key, path: abs(ctx), on: ctx.on ?? null, n: Date.now() });
       case "terminalHere": return run("terminal.open", { folder: folderOf(ctx), place: "tab" });

@@ -20,7 +20,7 @@ with tests.
 
 ## What it does
 
-- **Local HTML:** single-click `.html` or `.htm` to run it in a browser pane in the current Herdr tab. This reuses Herdr Chat’s single-file preview helper and requires its `herdr-browser` setup. For a page with separate CSS, JS, or images, or to use your normal browser profile, right-click → **Open in default browser**. Remote HTML stays a source preview.
+- **Local HTML:** single-click `.html` or `.htm` to open a focused browser pane, automatically zoomed to fill the current Herdr tab. Use Herdr’s usual pane-zoom shortcut to return to the split. This reuses Herdr Chat’s single-file preview helper and requires its `herdr-browser` setup. For a page with separate CSS, JS, or images, or to use your normal browser profile, right-click → **Open in default browser**. Remote HTML stays a source preview.
 - **Click other files:** images, video, audio, PDFs, Office files and
   archives open in the app your desktop uses for them (`xdg-open`). Everything else previews in
   the panel, read-only; **Edit** in the preview's header opens it in an editor tab (Ctrl+S saves),
