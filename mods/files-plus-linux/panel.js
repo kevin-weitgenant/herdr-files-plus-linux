@@ -28,6 +28,9 @@ const PER_FOLDER = 500, TOTAL = 5000;
 function location() {
   const space = spaces().find(s => s.active), f = focused();
   const pane = f?.pane ? panes().find(p => p.pane === f.pane) : null;
+  // A chat (herdr-chat) is a mod pane, for which Herdr has no folder: the chat shares it. Chats run here.
+  const chat = f?.pane && !pane?.cwd ? shared(KEY.chatFolders)?.[f.pane] : null;
+  if (chat) return { cwd: chat, on: null, space: space?.id };
   const on = f?.pane === null ? (f.terminal?.includes("/") ? f.terminal.split("/")[0] : null) : space?.machine ?? null;
   return { cwd: pane?.cwd || f?.cwd || space?.folder, on, space: space?.id };
 }

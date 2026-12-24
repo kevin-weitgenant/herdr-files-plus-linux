@@ -7,6 +7,7 @@ export const ICON = (name) => asset(`${name}.svg`);
 
 // Keys of the state shared between the panel, its menu, its dialogs and its file tabs.
 export const KEY = {
+  chatFolders: "herdr-chat.folders", // written by herdr-chat's chats: pane id -> folder
   clipboard: `${MOD}.clipboard`, // { mode: "copy" | "cut", on, paths: [absolute] }
   rev: `${MOD}.rev`,             // bumped after any change: panels reload
   reveal: `${MOD}.reveal`,       // { key, rel, preview, n }: show a path in the panel
